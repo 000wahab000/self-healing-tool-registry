@@ -18,7 +18,11 @@ from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 from mcp import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.stdio import (
+    StdioServerParameters,
+    get_default_environment,
+    stdio_client,
+)
 from mcp.client.streamable_http import streamable_http_client
 
 from healer.adapters import mcp_upstream
@@ -366,8 +370,13 @@ async def _open(
             command = [
                 sys.executable if c == "python" else c for c in server["command"]
             ]
+            stdio_env = get_default_environment()
+            if pythonpath := env.get("PYTHONPATH"):
+                stdio_env["PYTHONPATH"] = pythonpath
             streams = stdio_client(
-                StdioServerParameters(command=command[0], args=command[1:])
+                StdioServerParameters(
+                    command=command[0], args=command[1:], env=stdio_env
+                )
             )
         elif server["transport"] == "http":
             headers = _token_headers(server, env)

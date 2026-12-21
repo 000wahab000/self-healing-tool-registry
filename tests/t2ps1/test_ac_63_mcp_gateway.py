@@ -115,3 +115,41 @@ async def test_ac_64_precompute_prepares_mcp_fix_before_any_failure(gateway_fact
     assert stored >= 1
     assert result["id"] == "123"
     assert len(events) == 1 and events[0].tier == 0
+
+
+@pytest.mark.asyncio
+async def test_stdio_open_forwards_pythonpath_only(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from healer import gateway
+
+    captured = {}
+
+    @asynccontextmanager
+    async def fake_stdio_client(params):
+        captured["params"] = params
+        yield (None, None)
+
+    class FakeSession:
+        def __init__(self, read, write):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def initialize(self):
+            pass
+
+    monkeypatch.setattr(gateway, "stdio_client", fake_stdio_client)
+    monkeypatch.setattr(gateway, "ClientSession", FakeSession)
+
+    server = {"name": "users", "transport": "stdio", "command": ["python", "-m", "mock_api.mcp_drift_server"]}
+    env = {"PYTHONPATH": "/app/src:/app", "NVIDIA_API_KEY": "secret-should-not-leak"}
+    async with gateway._open(server, env):
+        pass
+
+    assert captured["params"].env["PYTHONPATH"] == "/app/src:/app"
+    assert "NVIDIA_API_KEY" not in captured["params"].env
