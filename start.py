@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent
-READY_TIMEOUT = 30
+READY_TIMEOUT = 120
 STOP_TIMEOUT = 5
 
 
@@ -60,6 +60,7 @@ def _preflight(ports: list[int]) -> None:
         if not 1 <= port <= 65535:
             raise ValueError(f"invalid port: {port}")
         with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(("0.0.0.0", port))
             except OSError as exc:
